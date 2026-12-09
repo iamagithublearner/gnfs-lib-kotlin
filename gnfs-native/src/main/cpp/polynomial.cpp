@@ -1,6 +1,9 @@
 #include "polynomial.h"
 
+#include <algorithm>
+#include <limits>
 #include <stdexcept>
+#include <tuple>
 #include <utility>
 
 namespace gnfs {
@@ -92,17 +95,47 @@ PolynomialPair selectBaseMPolynomial(const BigInteger& n, unsigned int targetDeg
         throw std::invalid_argument("target degree must be between 2 and 16");
     }
 
-    BigInteger root = n.nthRootFloor(targetDegree);
-    const BigInteger two("2");
-    if (root < two) root = two;
-
-    // ponytail: base-m digits only; add skewness and Murphy-E search for large inputs.
+    const BigInteger minimumBase("2");
+    BigInteger centralBase = n.nthRootFloor(targetDegree);
+    if (centralBase < minimumBase) centralBase = minimumBase;
+    BigInteger root;
     std::vector<BigInteger> coefficients;
-    BigInteger remaining = n;
-    while (!remaining.isZero()) {
-        auto [quotient, remainder] = remaining.divideAndRemainder(root);
-        coefficients.push_back(std::move(remainder));
-        remaining = std::move(quotient);
+    std::tuple<unsigned int, std::size_t, std::size_t, unsigned int> bestScore{
+        std::numeric_limits<unsigned int>::max(),
+        std::numeric_limits<std::size_t>::max(),
+        std::numeric_limits<std::size_t>::max(),
+        std::numeric_limits<unsigned int>::max(),
+    };
+
+    // ponytail: scan nearby bases and score coefficient sizes; Murphy-E optimization remains future work.
+    for (int offset = -16; offset <= 16; ++offset) {
+        BigInteger candidate = centralBase + BigInteger(std::to_string(offset));
+        if (candidate < minimumBase) continue;
+        std::vector<BigInteger> candidateCoefficients;
+        BigInteger remaining = n;
+        while (!remaining.isZero()) {
+            auto [quotient, remainder] = remaining.divideAndRemainder(candidate);
+            candidateCoefficients.push_back(std::move(remainder));
+            remaining = std::move(quotient);
+        }
+        const unsigned int candidateDegree = static_cast<unsigned int>(candidateCoefficients.size() - 1);
+        unsigned int maximumCoefficientBits = 0;
+        std::size_t totalCoefficientBits = 0;
+        for (const BigInteger& coefficient : candidateCoefficients) {
+            maximumCoefficientBits = std::max(
+                maximumCoefficientBits, static_cast<unsigned int>(coefficient.bitLength()));
+            totalCoefficientBits += coefficient.bitLength();
+        }
+        const unsigned int degreeDistance = candidateDegree > targetDegree
+            ? candidateDegree - targetDegree : targetDegree - candidateDegree;
+        const unsigned int baseDistance = static_cast<unsigned int>(offset < 0 ? -offset : offset);
+        const auto score = std::make_tuple(
+            degreeDistance, maximumCoefficientBits, totalCoefficientBits, baseDistance);
+        if (score < bestScore) {
+            bestScore = score;
+            root = std::move(candidate);
+            coefficients = std::move(candidateCoefficients);
+        }
     }
 
     std::vector<BigInteger> rationalCoefficients;

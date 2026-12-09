@@ -49,7 +49,9 @@ std::optional<Factorization> factorOverBase(
     const BigInteger& norm,
     std::int64_t a,
     std::uint32_t b,
+    const Polynomial& polynomial,
     const std::vector<PrimeGroup>& factorBase,
+    std::uint32_t largePrimeBound,
     const BigInteger& one) {
     if (norm.isZero()) return std::nullopt;
     BigInteger remaining = norm.absoluteValue();
@@ -75,7 +77,20 @@ std::optional<Factorization> factorOverBase(
         factors.push_back({group.prime, root, exponent});
     }
 
-    if (!(remaining == one)) return std::nullopt;
+    if (!(remaining == one)) {
+        const BigInteger largeBound(std::to_string(largePrimeBound));
+        if (largePrimeBound == 0 || largeBound < remaining ||
+            remaining.bitLength() > 32 || !remaining.isProbablePrime(10)) {
+            return std::nullopt;
+        }
+        const std::uint32_t prime = static_cast<std::uint32_t>(std::stoul(remaining.toString()));
+        if (prime <= 2 || b % prime == 0) return std::nullopt;
+        const std::uint64_t inverseB = powerMod(b % prime, prime - 2, prime);
+        const std::uint32_t root = static_cast<std::uint32_t>(
+            positiveModulo(a, prime) * inverseB % prime);
+        if (polynomial.evaluateModulo(root, prime) != 0) return std::nullopt;
+        factors.push_back({prime, root, 1});
+    }
     return factors;
 }
 
@@ -137,6 +152,8 @@ std::vector<Relation> collectRelations(
     const auto rationalBase = groupByPrime(factorBases.rational);
     const auto algebraicBase = groupByPrime(factorBases.algebraic);
     const BigInteger one("1");
+    const double largePrimeSlack = options.largePrimeBound == 0
+        ? 0.0 : std::log(static_cast<double>(options.largePrimeBound));
     const std::size_t width = static_cast<std::size_t>(options.aLimit) * 2 + 1;
     std::vector<Relation> relations;
     relations.reserve(options.relationLimit);
@@ -157,16 +174,18 @@ std::vector<Relation> collectRelations(
             const BigInteger algebraicNorm = polynomials.algebraic.evaluateHomogeneous(a, b);
             const BigInteger rationalNorm = polynomials.rational.evaluateHomogeneous(a, b);
             if (algebraicNorm.isZero() || rationalNorm.isZero() ||
-                algebraicScores[index] + options.logSlack < algebraicNorm.logAbsoluteValue() ||
-                rationalScores[index] + options.logSlack < rationalNorm.logAbsoluteValue()) {
+                algebraicScores[index] + options.logSlack + largePrimeSlack < algebraicNorm.logAbsoluteValue() ||
+                rationalScores[index] + options.logSlack + largePrimeSlack < rationalNorm.logAbsoluteValue()) {
                 continue;
             }
 
             auto rationalFactors = factorOverBase(
-                rationalNorm, a, b, rationalBase, one);
+                rationalNorm, a, b, polynomials.rational, rationalBase,
+                options.largePrimeBound, one);
             if (!rationalFactors) continue;
             auto algebraicFactors = factorOverBase(
-                algebraicNorm, a, b, algebraicBase, one);
+                algebraicNorm, a, b, polynomials.algebraic, algebraicBase,
+                options.largePrimeBound, one);
             if (!algebraicFactors) continue;
 
             relations.push_back({

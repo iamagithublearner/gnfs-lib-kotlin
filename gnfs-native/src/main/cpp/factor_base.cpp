@@ -185,9 +185,10 @@ std::vector<std::uint32_t> rootsModuloPrime(
     if (reduced.size() <= 1) return {};
 
     std::vector<std::uint32_t> roots;
-    if (prime == 2) {
-        for (std::uint32_t candidate = 0; candidate < 2; ++candidate) {
-            if (polynomial.evaluateModulo(candidate, 2) == 0) roots.push_back(candidate);
+    // ponytail: scan small fields directly; reserve Cantor-Zassenhaus above 1,000.
+    if (prime <= 1'000) {
+        for (std::uint32_t candidate = 0; candidate < prime; ++candidate) {
+            if (polynomial.evaluateModulo(candidate, prime) == 0) roots.push_back(candidate);
         }
         return roots;
     }

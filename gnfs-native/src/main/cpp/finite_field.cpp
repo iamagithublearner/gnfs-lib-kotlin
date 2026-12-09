@@ -113,6 +113,7 @@ bool irreducible(const Poly& f, std::uint32_t p) {
     if (d == 0) return false;
     Poly x{0, 1};
     if (d == 1) return true;
+    x.resize(d, 0);
     std::vector<std::size_t> primeDivisors;
     std::size_t remaining = d;
     for (std::size_t q = 2; q * q <= remaining; ++q) {

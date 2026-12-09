@@ -28,6 +28,7 @@ struct RelationSieveOptions final {
     std::uint32_t bLimit = 32;
     std::size_t relationLimit = 1000;
     double logSlack = 1.0;
+    std::uint32_t largePrimeBound = 0;
 };
 
 struct FilteredRelationMatrix final {
