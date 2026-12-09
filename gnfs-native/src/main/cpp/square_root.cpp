@@ -1,5 +1,7 @@
 #include "square_root.h"
 
+#include "finite_field.h"
+
 #include <algorithm>
 #include <stdexcept>
 #include <string>
@@ -71,6 +73,104 @@ BigInteger discriminant(const Polynomial& polynomial) {
     return result;
 }
 
+class PadicRing final {
+public:
+    PadicRing(const Polynomial& polynomial, BigInteger modulus)
+        : modulus_(std::move(modulus)), degree_(polynomial.degree()) {
+        const auto& coefficients = polynomial.coefficients();
+        const BigInteger inverseLeading = coefficients.back().inverseModulo(modulus_);
+        modulusPolynomial_.reserve(degree_ + 1);
+        for (const BigInteger& coefficient : coefficients) {
+            modulusPolynomial_.push_back((coefficient * inverseLeading).modulo(modulus_));
+        }
+    }
+
+    [[nodiscard]] std::vector<BigInteger> element(std::vector<BigInteger> coefficients) const {
+        for (auto& coefficient : coefficients) coefficient = coefficient.modulo(modulus_);
+        return reduce(std::move(coefficients));
+    }
+
+    [[nodiscard]] std::vector<BigInteger> add(
+        const std::vector<BigInteger>& lhs,
+        const std::vector<BigInteger>& rhs) const {
+        std::vector<BigInteger> result(degree_);
+        for (unsigned int i = 0; i < degree_; ++i) {
+            result[i] = (lhs[i] + rhs[i]).modulo(modulus_);
+        }
+        return result;
+    }
+
+    [[nodiscard]] std::vector<BigInteger> subtract(
+        const std::vector<BigInteger>& lhs,
+        const std::vector<BigInteger>& rhs) const {
+        std::vector<BigInteger> result(degree_);
+        for (unsigned int i = 0; i < degree_; ++i) {
+            result[i] = (lhs[i] - rhs[i]).modulo(modulus_);
+        }
+        return result;
+    }
+
+    [[nodiscard]] std::vector<BigInteger> multiply(
+        const std::vector<BigInteger>& lhs,
+        const std::vector<BigInteger>& rhs) const {
+        std::vector<BigInteger> product(2 * degree() - 1);
+        for (unsigned int i = 0; i < degree_; ++i) {
+            for (unsigned int j = 0; j < degree_; ++j) {
+                product[i + j] = (product[i + j] + lhs[i] * rhs[j]).modulo(modulus_);
+            }
+        }
+        return reduce(std::move(product));
+    }
+
+    [[nodiscard]] const std::vector<BigInteger>& modulusPolynomial() const noexcept {
+        return modulusPolynomial_;
+    }
+
+private:
+    BigInteger modulus_;
+    unsigned int degree_;
+    std::vector<BigInteger> modulusPolynomial_;
+
+    [[nodiscard]] unsigned int degree() const noexcept { return degree_; }
+
+    [[nodiscard]] std::vector<BigInteger> reduce(std::vector<BigInteger> values) const {
+        for (std::size_t k = values.size(); k-- > degree_;) {
+            const BigInteger lead = values[k].modulo(modulus_);
+            for (unsigned int j = 0; j < degree_; ++j) {
+                values[k - degree_ + j] =
+                    (values[k - degree_ + j] - lead * modulusPolynomial_[j]).modulo(modulus_);
+            }
+        }
+        values.resize(degree_);
+        for (auto& value : values) value = value.modulo(modulus_);
+        return values;
+    }
+};
+
+std::vector<BigInteger> algebraicTarget(
+    const PolynomialPair& polynomials,
+    const std::vector<Relation>& relations,
+    const RelationDependency& dependency,
+    const PadicRing& ring) {
+    std::vector<BigInteger> product(polynomials.algebraic.degree());
+    product[0] = BigInteger("1");
+    for (std::size_t index : dependency.relationIndices) {
+        if (index >= relations.size()) throw std::out_of_range("dependency relation index");
+        const Relation& relation = relations[index];
+        std::vector<BigInteger> linear{BigInteger(std::to_string(relation.a)),
+            BigInteger() - BigInteger(std::to_string(relation.b))};
+        product = ring.multiply(product, ring.element(std::move(linear)));
+    }
+
+    const auto& coefficients = polynomials.algebraic.coefficients();
+    std::vector<BigInteger> correction(polynomials.algebraic.degree());
+    for (unsigned int i = 1; i <= polynomials.algebraic.degree(); ++i) {
+        correction[i - 1] = coefficients.back() * coefficients[i] * BigInteger(std::to_string(i));
+    }
+    const auto correctionElement = ring.element(std::move(correction));
+    return ring.multiply(product, ring.multiply(correctionElement, correctionElement));
+}
+
 }  // namespace
 
 RationalSquareRoot computeRationalSquareRoot(
@@ -135,6 +235,15 @@ BigInteger algebraicSquareRootCoefficientBound(
             BigInteger(std::to_string(relation.b)) * rootRadius;
         productBound = productBound * linearBound;
     }
+    BigInteger derivativeBound;
+    BigInteger rootPower("1");
+    for (unsigned int i = 1; i <= degree; ++i) {
+        derivativeBound = derivativeBound + absolute(coefficients[i]) *
+            BigInteger(std::to_string(i)) * rootPower;
+        rootPower = rootPower * rootRadius;
+    }
+    const BigInteger correctionBound = leading * derivativeBound;
+    productBound = productBound * correctionBound * correctionBound;
     BigInteger rootValueBound = productBound.squareRootFloor();
     if (rootValueBound * rootValueBound < productBound) rootValueBound = rootValueBound + BigInteger("1");
 
@@ -144,6 +253,127 @@ BigInteger algebraicSquareRootCoefficientBound(
     const BigInteger cofactorBound = power(d * power(rootRadius, degree - 1), degree - 1);
     const BigInteger inverseDeterminantBound = power(leading, degree - 1);
     return d * rootValueBound * cofactorBound * inverseDeterminantBound;
+}
+
+std::optional<PadicSquareRoot> liftAlgebraicSquareRoot(
+    const PolynomialPair& polynomials,
+    const std::vector<Relation>& relations,
+    const RelationDependency& dependency,
+    std::uint32_t prime,
+    const BigInteger& coefficientBound) {
+    if (prime < 3 || prime % 2 == 0) throw std::invalid_argument("p-adic square-root lifting requires an odd prime");
+    if (coefficientBound.isNegative()) throw std::invalid_argument("coefficient bound must be non-negative");
+
+    const BigInteger bigPrime(std::to_string(prime));
+    const BigInteger twiceBound = coefficientBound * BigInteger("2");
+    BigInteger modulus = bigPrime;
+    while (!(twiceBound < modulus)) modulus = modulus * bigPrime;
+
+    const PadicRing finalRing(polynomials.algebraic, modulus);
+    std::vector<std::uint32_t> fieldPolynomial;
+    fieldPolynomial.reserve(finalRing.modulusPolynomial().size());
+    for (const BigInteger& coefficient : finalRing.modulusPolynomial()) {
+        fieldPolynomial.push_back(static_cast<std::uint32_t>(coefficient.moduloUnsigned(prime)));
+    }
+    FiniteField field(prime, std::move(fieldPolynomial));
+
+    const auto target = algebraicTarget(polynomials, relations, dependency, finalRing);
+    std::vector<std::uint32_t> targetCoefficients;
+    targetCoefficients.reserve(target.size());
+    for (const BigInteger& coefficient : target) {
+        targetCoefficients.push_back(static_cast<std::uint32_t>(coefficient.moduloUnsigned(prime)));
+    }
+    const auto initialRoot = field.squareRoot(field.element(std::move(targetCoefficients)));
+    if (!initialRoot.has_value()) return std::nullopt;
+
+    std::vector<BigInteger> root;
+    root.reserve(initialRoot->size());
+    for (std::uint32_t coefficient : *initialRoot) root.emplace_back(std::to_string(coefficient));
+
+    const auto twiceRoot = field.add(*initialRoot, *initialRoot);
+    const auto inverseDerivative = field.inverse(twiceRoot);
+    BigInteger liftedModulus = bigPrime;
+    while (liftedModulus < modulus) {
+        const BigInteger oldModulus = liftedModulus;
+        liftedModulus = liftedModulus * bigPrime;
+        const PadicRing ring(polynomials.algebraic, liftedModulus);
+        std::vector<BigInteger> liftedTarget;
+        liftedTarget.reserve(target.size());
+        for (const BigInteger& coefficient : target) {
+            liftedTarget.push_back(coefficient.modulo(liftedModulus));
+        }
+        const auto rootSquared = ring.multiply(root, root);
+        const auto residual = ring.subtract(liftedTarget, rootSquared);
+
+        std::vector<std::uint32_t> errorCoefficients;
+        errorCoefficients.reserve(residual.size());
+        for (const BigInteger& coefficient : residual) {
+            auto [quotient, remainder] = coefficient.divideAndRemainder(oldModulus);
+            if (!remainder.isZero()) throw std::logic_error("p-adic square-root lift lost its previous precision");
+            errorCoefficients.push_back(static_cast<std::uint32_t>(quotient.moduloUnsigned(prime)));
+        }
+        const auto correction = field.multiply(field.element(std::move(errorCoefficients)), inverseDerivative);
+        for (std::size_t i = 0; i < root.size(); ++i) {
+            root[i] = (root[i] + oldModulus * BigInteger(std::to_string(correction[i]))).modulo(liftedModulus);
+        }
+    }
+
+    return PadicSquareRoot{prime, std::move(modulus), coefficientBound, std::move(root)};
+}
+
+ReconstructedAlgebraicSquareRoot reconstructAlgebraicSquareRoot(
+    const PolynomialPair& polynomials,
+    const std::vector<Relation>& relations,
+    const RelationDependency& dependency,
+    const PadicSquareRoot& lifted,
+    const BigInteger& n) {
+    if (n.isNegative() || n.isZero() || n == BigInteger("1")) {
+        throw std::invalid_argument("modulus must be greater than one");
+    }
+    if (lifted.modulus.isZero() || lifted.modulus.isNegative() ||
+        lifted.coefficientBound.isNegative() ||
+        !(lifted.coefficientBound * BigInteger("2") < lifted.modulus)) {
+        throw std::invalid_argument("lift precision is insufficient for centered reconstruction");
+    }
+    if (lifted.coefficients.size() != polynomials.algebraic.degree()) {
+        throw std::invalid_argument("lifted coefficient count does not match polynomial degree");
+    }
+
+    const BigInteger twiceBound = lifted.coefficientBound * BigInteger("2");
+    std::vector<BigInteger> coefficients;
+    coefficients.reserve(lifted.coefficients.size());
+    for (const BigInteger& residue : lifted.coefficients) {
+        if (residue.isNegative() || !(residue < lifted.modulus)) {
+            throw std::invalid_argument("lifted coefficient is not a canonical residue");
+        }
+        BigInteger centered = residue;
+        if (lifted.modulus < residue * BigInteger("2")) centered = centered - lifted.modulus;
+        if (lifted.coefficientBound < absolute(centered)) {
+            throw std::logic_error("centered coefficient exceeds its proven bound");
+        }
+        coefficients.push_back(std::move(centered));
+    }
+
+    BigInteger valueAtRoot;
+    for (auto coefficient = coefficients.rbegin(); coefficient != coefficients.rend(); ++coefficient) {
+        valueAtRoot = (valueAtRoot * polynomials.root + *coefficient).modulo(n);
+    }
+
+    const BigInteger leading = polynomials.algebraic.coefficients().back();
+    const BigInteger correctionAtRoot = leading *
+        polynomials.algebraic.evaluateDerivative(polynomials.root);
+    BigInteger targetAtRoot = correctionAtRoot * correctionAtRoot;
+    for (std::size_t index : dependency.relationIndices) {
+        if (index >= relations.size()) throw std::out_of_range("dependency relation index");
+        const Relation& relation = relations[index];
+        const BigInteger linear = BigInteger(std::to_string(relation.a)) -
+            BigInteger(std::to_string(relation.b)) * polynomials.root;
+        targetAtRoot = (targetAtRoot * linear).modulo(n);
+    }
+    if (!((valueAtRoot * valueAtRoot).modulo(n) == targetAtRoot.modulo(n))) {
+        throw std::logic_error("reconstructed algebraic square root failed its modulo-n check");
+    }
+    return {std::move(coefficients), std::move(valueAtRoot)};
 }
 
 std::optional<BigInteger> tryExtractFactor(

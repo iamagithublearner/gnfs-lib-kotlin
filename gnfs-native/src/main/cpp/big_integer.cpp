@@ -135,6 +135,15 @@ BigInteger BigInteger::modulo(const BigInteger& modulus) const {
     return result;
 }
 
+BigInteger BigInteger::inverseModulo(const BigInteger& modulus) const {
+    requirePositive(modulus, "modulus");
+    BigInteger result;
+    if (mpz_invert(result.value_, value_, modulus.value_) == 0) {
+        throw std::domain_error("integer has no inverse modulo modulus");
+    }
+    return result;
+}
+
 BigInteger BigInteger::divideExact(const BigInteger& divisor) const {
     if (divisor.isZero()) throw std::domain_error("division by zero");
     if (mpz_divisible_p(value_, divisor.value_) == 0) {

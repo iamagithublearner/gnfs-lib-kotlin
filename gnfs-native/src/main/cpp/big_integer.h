@@ -34,6 +34,7 @@ public:
     [[nodiscard]] BigInteger squareRootFloor() const;
     [[nodiscard]] BigInteger nthRootFloor(unsigned int exponent) const;
     [[nodiscard]] BigInteger modulo(const BigInteger& modulus) const;
+    [[nodiscard]] BigInteger inverseModulo(const BigInteger& modulus) const;
     [[nodiscard]] BigInteger divideExact(const BigInteger& divisor) const;
     [[nodiscard]] std::pair<BigInteger, BigInteger> divideAndRemainder(
         const BigInteger& divisor) const;

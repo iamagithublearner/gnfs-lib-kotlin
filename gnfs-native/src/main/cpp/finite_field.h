@@ -3,6 +3,7 @@
 #include "big_integer.h"
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace gnfs {
@@ -24,6 +25,7 @@ public:
     [[nodiscard]] Element multiply(const Element& lhs, const Element& rhs) const;
     [[nodiscard]] Element power(const Element& value, const BigInteger& exponent) const;
     [[nodiscard]] Element inverse(const Element& value) const;
+    [[nodiscard]] std::optional<Element> squareRoot(const Element& value) const;
 
 private:
     std::uint32_t prime_;

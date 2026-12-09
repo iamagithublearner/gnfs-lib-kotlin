@@ -219,6 +219,81 @@ FiniteField::Element FiniteField::inverse(const Element& value) const {
     return power(value, cardinality - BigInteger("2"));
 }
 
+std::optional<FiniteField::Element> FiniteField::squareRoot(const Element& value) const {
+    validate(value);
+    const Element zeroElement = zero();
+    if (value == zeroElement) return zeroElement;
+
+    BigInteger cardinality("1");
+    for (unsigned int i = 0; i < degree(); ++i) {
+        cardinality = cardinality * BigInteger(std::to_string(prime_));
+    }
+
+    if (prime_ == 2) {
+        BigInteger exponent("1");
+        for (unsigned int i = 1; i < degree(); ++i) exponent = exponent * BigInteger("2");
+        Element root = power(value, exponent);
+        if (multiply(root, root) != value) throw std::logic_error("finite-field square root verification failed");
+        return root;
+    }
+
+    const BigInteger oneInteger("1");
+    BigInteger oddPart = cardinality - oneInteger;
+    unsigned int twoAdicOrder = 0;
+    const BigInteger two("2");
+    while (oddPart.isEven()) {
+        oddPart = oddPart.divideAndRemainder(two).first;
+        ++twoAdicOrder;
+    }
+
+    const Element oneElement = one();
+    Element minusOne = zeroElement;
+    minusOne[0] = prime_ - 1;
+    BigInteger qMinusOne = cardinality - oneInteger;
+    const BigInteger eulerExponent = qMinusOne.divideAndRemainder(two).first;
+    const Element symbol = power(value, eulerExponent);
+    if (symbol == minusOne) return std::nullopt;
+    if (symbol != oneElement) throw std::logic_error("invalid Euler criterion result in finite field");
+
+    Element nonResidue = zeroElement;
+    bool found = false;
+    while (!found) {
+        std::size_t i = 0;
+        for (; i < nonResidue.size(); ++i) {
+            if (++nonResidue[i] < prime_) break;
+            nonResidue[i] = 0;
+        }
+        if (i == nonResidue.size()) throw std::logic_error("finite-field nonsquare search exhausted");
+        if (nonResidue != zeroElement && power(nonResidue, eulerExponent) == minusOne) found = true;
+    }
+
+    Element c = power(nonResidue, oddPart);
+    Element root = power(value, (oddPart + oneInteger).divideAndRemainder(two).first);
+    Element t = power(value, oddPart);
+    unsigned int m = twoAdicOrder;
+    while (t != oneElement) {
+        Element probe = t;
+        unsigned int i = 0;
+        for (i = 1; i < m; ++i) {
+            probe = multiply(probe, probe);
+            if (probe == oneElement) break;
+        }
+        if (i == m) throw std::logic_error("Tonelli-Shanks invariant failed");
+
+        BigInteger exponent("1");
+        for (unsigned int j = 0; j < m - i - 1; ++j) exponent = exponent * two;
+        Element b = power(c, exponent);
+        Element bSquared = multiply(b, b);
+        root = multiply(root, b);
+        t = multiply(t, bSquared);
+        c = std::move(bSquared);
+        m = i;
+    }
+
+    if (multiply(root, root) != value) throw std::logic_error("finite-field square root verification failed");
+    return root;
+}
+
 FiniteField::Element FiniteField::reduce(std::vector<std::uint64_t> coefficients) const {
     const std::size_t d = degree();
     for (std::size_t k = coefficients.size(); k-- > d;) {

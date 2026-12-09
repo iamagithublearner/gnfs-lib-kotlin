@@ -11,14 +11,17 @@ sparse GF(2) dependency solver. The square-root support computes the rational
 square root and verifies a supplied algebraic-root witness before GCD factor
 extraction. The native core now also has validated finite extension-field
 arithmetic and a conservative coefficient bound for an integral power-basis
-algebraic square root. The lifting and reconstruction that produce that root
-are still to come. GMP is built for each Android ABI during the native build. The
+algebraic square root, including checked square roots within those finite
+fields. It can lift a square root modulo successive powers of an inert prime
+through the coefficient bound, center the reconstructed coefficients, evaluate
+at the selected root modulo N, and verify the resulting square witness. The
+caller currently supplies an inert prime; automatic prime selection and a
+complete factoring pipeline are not implemented. GMP is built for each Android ABI during the native build. The
 first build downloads the pinned GMP source archive; offline builds can pass
 `-PgmpSourceUrl=file:///path/to/gmp-6.3.0.tar.xz`. The selector constructs a
 valid pair but does not optimize polynomial quality, and the library does not
-factor numbers yet; the algebraic number-field square-root computation is not
-implemented, the sieve does not use large-prime variants, and large matrices
-need a block-Wiedemann solver.
+factor numbers yet. The sieve does not use large-prime variants, and large
+matrices need a block-Wiedemann solver.
 
 ## Open and run in Android Studio
 
