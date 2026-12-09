@@ -1,19 +1,17 @@
-package dev.gnfs.demo;
+package dev.gnfs.demo
 
-import android.app.Activity;
-import android.os.Bundle;
-import android.widget.TextView;
-import dev.gnfs.library.Gnfs;
+import android.app.Activity
+import android.os.Bundle
+import android.widget.TextView
+import dev.gnfs.library.Gnfs.engineVersion
 
-public final class MainActivity extends Activity {
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        TextView status = new TextView(this);
-        status.setText("GNFS native engine: " + Gnfs.INSTANCE.engineVersion());
-        status.setTextSize(20);
-        status.setPadding(32, 64, 32, 32);
-        setContentView(status);
-
+class MainActivity : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val status = TextView(this)
+        status.text = "GNFS native engine: " + engineVersion()
+        status.textSize = 20f
+        status.setPadding(32, 64, 32, 32)
+        setContentView(status)
     }
 }
