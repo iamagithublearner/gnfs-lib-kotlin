@@ -12,6 +12,7 @@ import android.widget.TextView
 import dev.gnfs.library.Gnfs.findFactor
 import java.math.BigInteger
 import java.util.ArrayDeque
+import java.util.Locale
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
@@ -79,11 +80,15 @@ class MainActivity : Activity() {
         factorButton.isEnabled = false
         result.text = "Factoring $number…"
         executor.execute {
+            val startTime = System.currentTimeMillis()
             val outcome = try {
                 val factors = factorFully(number)
-                "$number = ${formatFactors(factors)}"
+                val durationMs = System.currentTimeMillis() - startTime
+                "$number = ${formatFactors(factors)}\nTime: ${formatDuration(durationMs)}"
             } catch (error: Exception) {
-                error.message ?: "Could not complete the factorization."
+                val durationMs = System.currentTimeMillis() - startTime
+                val message = error.message ?: "Could not complete the factorization."
+                "$message\nTime: ${formatDuration(durationMs)}"
             }
             runOnUiThread {
                 if (!isFinishing && !isDestroyed) {
@@ -91,6 +96,14 @@ class MainActivity : Activity() {
                     factorButton.isEnabled = true
                 }
             }
+        }
+    }
+
+    private fun formatDuration(millis: Long): String {
+        return if (millis < 1000) {
+            "$millis ms"
+        } else {
+            String.format(Locale.ROOT, "%.2f s", millis / 1000.0)
         }
     }
 
