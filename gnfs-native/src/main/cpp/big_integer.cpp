@@ -94,6 +94,11 @@ bool BigInteger::isProbablePrime(int repetitions) const {
     return mpz_probab_prime_p(value_, repetitions) > 0;
 }
 
+unsigned long BigInteger::moduloUnsigned(unsigned long modulus) const {
+    if (modulus == 0) throw std::invalid_argument("modulus must be positive");
+    return mpz_fdiv_ui(value_, modulus);
+}
+
 BigInteger BigInteger::absoluteValue() const {
     BigInteger result;
     mpz_abs(result.value_, value_);
@@ -104,6 +109,14 @@ BigInteger BigInteger::squareRootFloor() const {
     if (isNegative()) throw std::domain_error("square root of a negative integer");
     BigInteger result;
     mpz_sqrt(result.value_, value_);
+    return result;
+}
+
+BigInteger BigInteger::nthRootFloor(unsigned int exponent) const {
+    if (isNegative()) throw std::domain_error("root of a negative integer");
+    if (exponent == 0) throw std::invalid_argument("root exponent must be positive");
+    BigInteger result;
+    mpz_root(result.value_, value_, exponent);
     return result;
 }
 
@@ -122,6 +135,15 @@ BigInteger BigInteger::divideExact(const BigInteger& divisor) const {
     BigInteger result;
     mpz_divexact(result.value_, value_, divisor.value_);
     return result;
+}
+
+std::pair<BigInteger, BigInteger> BigInteger::divideAndRemainder(
+    const BigInteger& divisor) const {
+    if (divisor.isZero()) throw std::domain_error("division by zero");
+    BigInteger quotient;
+    BigInteger remainder;
+    mpz_tdiv_qr(quotient.value_, remainder.value_, value_, divisor.value_);
+    return {std::move(quotient), std::move(remainder)};
 }
 
 BigInteger BigInteger::gcd(const BigInteger& lhs, const BigInteger& rhs) {

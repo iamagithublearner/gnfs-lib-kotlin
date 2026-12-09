@@ -2,11 +2,13 @@
 
 Android-first Kotlin Multiplatform library with a C++ engine built by the NDK.
 
-The native core now includes an arbitrary-precision integer type backed by
-GMP 6.3.0, built for each Android ABI during the native build. The first build
-downloads the pinned GMP source archive; offline builds can pass
-`-PgmpSourceUrl=file:///path/to/gmp-6.3.0.tar.xz`. The library does not factor
-numbers yet; GNFS stages will be built on this arithmetic layer.
+The native core includes an arbitrary-precision integer type backed by GMP
+6.3.0, a base-m polynomial-pair selector, and rational/algebraic factor-base
+generation. GMP is built for each Android ABI during the native build. The
+first build downloads the pinned GMP source archive; offline builds can pass
+`-PgmpSourceUrl=file:///path/to/gmp-6.3.0.tar.xz`. The selector constructs a
+valid pair but does not optimize polynomial quality, and the library does not
+factor numbers yet.
 
 ## Open and run in Android Studio
 

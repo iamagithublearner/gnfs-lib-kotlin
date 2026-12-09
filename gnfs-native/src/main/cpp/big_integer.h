@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace gnfs {
 
@@ -25,11 +26,15 @@ public:
     [[nodiscard]] bool isNegative() const noexcept;
     [[nodiscard]] bool isEven() const noexcept;
     [[nodiscard]] bool isProbablePrime(int repetitions = 25) const;
+    [[nodiscard]] unsigned long moduloUnsigned(unsigned long modulus) const;
 
     [[nodiscard]] BigInteger absoluteValue() const;
     [[nodiscard]] BigInteger squareRootFloor() const;
+    [[nodiscard]] BigInteger nthRootFloor(unsigned int exponent) const;
     [[nodiscard]] BigInteger modulo(const BigInteger& modulus) const;
     [[nodiscard]] BigInteger divideExact(const BigInteger& divisor) const;
+    [[nodiscard]] std::pair<BigInteger, BigInteger> divideAndRemainder(
+        const BigInteger& divisor) const;
 
     [[nodiscard]] static BigInteger gcd(const BigInteger& lhs, const BigInteger& rhs);
     [[nodiscard]] static BigInteger powerMod(
