@@ -2,10 +2,11 @@
 
 Android-first Kotlin Multiplatform library with a C++ engine built by the NDK.
 
-The current slice only wires the Kotlin API to the native library. It does not
-factor numbers yet. The next implementation step is choosing and building the
-native arbitrary-precision arithmetic layer, then adding GNFS stages behind
-this boundary.
+The native core now includes an arbitrary-precision integer type backed by
+GMP 6.3.0, built for each Android ABI during the native build. The first build
+downloads the pinned GMP source archive; offline builds can pass
+`-PgmpSourceUrl=file:///path/to/gmp-6.3.0.tar.xz`. The library does not factor
+numbers yet; GNFS stages will be built on this arithmetic layer.
 
 ## Open and run in Android Studio
 
