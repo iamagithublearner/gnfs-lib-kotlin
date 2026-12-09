@@ -55,6 +55,6 @@ set_target_properties(gmp PROPERTIES
 
 add_library(gnfs SHARED gnfs_jni.cpp)
 target_compile_features(gnfs PRIVATE cxx_std_20)
-target_sources(gnfs PRIVATE big_integer.cpp polynomial.cpp factor_base.cpp relation_sieve.cpp relation_filter.cpp linear_algebra.cpp)
+target_sources(gnfs PRIVATE big_integer.cpp polynomial.cpp factor_base.cpp relation_sieve.cpp relation_filter.cpp linear_algebra.cpp square_root.cpp)
 target_link_libraries(gnfs PRIVATE gmp)
 add_dependencies(gnfs gmp_external)

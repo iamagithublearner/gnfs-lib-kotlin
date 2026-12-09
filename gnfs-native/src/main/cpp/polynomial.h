@@ -15,6 +15,7 @@ public:
     [[nodiscard]] unsigned int degree() const noexcept;
     [[nodiscard]] const std::vector<BigInteger>& coefficients() const noexcept;
     [[nodiscard]] BigInteger evaluate(const BigInteger& value) const;
+    [[nodiscard]] BigInteger evaluateDerivative(const BigInteger& value) const;
     [[nodiscard]] BigInteger evaluateHomogeneous(std::int64_t a, std::uint32_t b) const;
     [[nodiscard]] std::uint32_t derivativeModulo(
         std::uint32_t value,

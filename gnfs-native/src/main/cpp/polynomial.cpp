@@ -29,6 +29,14 @@ BigInteger Polynomial::evaluate(const BigInteger& value) const {
     return result;
 }
 
+BigInteger Polynomial::evaluateDerivative(const BigInteger& value) const {
+    BigInteger result;
+    for (unsigned int i = degree(); i > 0; --i) {
+        result = result * value + coefficients_[i] * BigInteger(std::to_string(i));
+    }
+    return result;
+}
+
 BigInteger Polynomial::evaluateHomogeneous(std::int64_t a, std::uint32_t b) const {
     const unsigned int polynomialDegree = degree();
     std::vector<BigInteger> aPowers(polynomialDegree + 1);
