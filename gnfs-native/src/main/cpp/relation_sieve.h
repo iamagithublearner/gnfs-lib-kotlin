@@ -30,9 +30,35 @@ struct RelationSieveOptions final {
     double logSlack = 1.0;
 };
 
+struct FilteredRelationMatrix final {
+    std::vector<Relation> relations;
+    std::vector<std::size_t> sourceIndices;
+    std::vector<std::vector<std::uint32_t>> rows;
+    std::size_t columnCount;
+    std::size_t removedRelationCount;
+};
+
+struct RelationDependency final {
+    // Indices into FilteredRelationMatrix::relations and ::rows.
+    std::vector<std::size_t> relationIndices;
+};
+
+struct LinearAlgebraOptions final {
+    std::size_t maxRows = 4096;
+    std::size_t maxColumns = 16384;
+    std::size_t maxStoredEntries = 4'000'000;
+};
+
 [[nodiscard]] std::vector<Relation> collectRelations(
     const PolynomialPair& polynomials,
     const FactorBases& factorBases,
     const RelationSieveOptions& options = {});
+
+[[nodiscard]] FilteredRelationMatrix filterSingletonColumns(
+    const std::vector<Relation>& relations);
+
+[[nodiscard]] std::vector<RelationDependency> findDependencies(
+    const FilteredRelationMatrix& matrix,
+    const LinearAlgebraOptions& options = {});
 
 }  // namespace gnfs
