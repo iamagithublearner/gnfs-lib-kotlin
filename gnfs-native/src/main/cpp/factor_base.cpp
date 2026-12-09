@@ -227,11 +227,13 @@ void appendRoots(
     std::vector<PrimeIdeal>& factorBase,
     const Polynomial& polynomial,
     std::uint32_t prime,
-    std::mt19937_64& random) {
+    std::mt19937_64& random,
+    bool requireSimpleRoots) {
     for (const std::uint32_t root : rootsModuloPrime(polynomial, prime, random)) {
         if (polynomial.evaluateModulo(root, prime) != 0) {
             throw std::logic_error("factor-base root verification failed");
         }
+        if (requireSimpleRoots && polynomial.derivativeModulo(root, prime) == 0) continue;
         factorBase.push_back({prime, root});
     }
 }
@@ -244,8 +246,8 @@ FactorBases generateFactorBases(const PolynomialPair& polynomials, std::uint32_t
     std::mt19937_64 random(0x474e465346414354ULL);
     for (const std::uint32_t prime : primesUpTo(primeBound)) {
         if (n.moduloUnsigned(prime) == 0) continue;
-        appendRoots(result.rational, polynomials.rational, prime, random);
-        appendRoots(result.algebraic, polynomials.algebraic, prime, random);
+        appendRoots(result.rational, polynomials.rational, prime, random, false);
+        appendRoots(result.algebraic, polynomials.algebraic, prime, random, true);
     }
     return result;
 }

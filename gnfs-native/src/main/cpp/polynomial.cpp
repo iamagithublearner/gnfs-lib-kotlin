@@ -29,6 +29,40 @@ BigInteger Polynomial::evaluate(const BigInteger& value) const {
     return result;
 }
 
+BigInteger Polynomial::evaluateHomogeneous(std::int64_t a, std::uint32_t b) const {
+    const unsigned int polynomialDegree = degree();
+    std::vector<BigInteger> aPowers(polynomialDegree + 1);
+    std::vector<BigInteger> bPowers(polynomialDegree + 1);
+    aPowers[0] = BigInteger("1");
+    bPowers[0] = BigInteger("1");
+
+    const BigInteger bigA(std::to_string(a));
+    const BigInteger bigB(std::to_string(b));
+    for (unsigned int i = 1; i <= polynomialDegree; ++i) {
+        aPowers[i] = aPowers[i - 1] * bigA;
+        bPowers[i] = bPowers[i - 1] * bigB;
+    }
+
+    BigInteger result;
+    for (unsigned int i = 0; i <= polynomialDegree; ++i) {
+        result = result + coefficients_[i] * aPowers[i] * bPowers[polynomialDegree - i];
+    }
+    return result;
+}
+
+std::uint32_t Polynomial::derivativeModulo(
+    std::uint32_t value,
+    std::uint32_t modulus) const {
+    if (modulus == 0) throw std::invalid_argument("modulus must be positive");
+    value %= modulus;
+    std::uint64_t result = 0;
+    for (unsigned int i = degree(); i > 0; --i) {
+        result = (result * value +
+                  coefficients_[i].moduloUnsigned(modulus) * i) % modulus;
+    }
+    return static_cast<std::uint32_t>(result);
+}
+
 std::uint32_t Polynomial::evaluateModulo(
     std::uint32_t value,
     std::uint32_t modulus) const {

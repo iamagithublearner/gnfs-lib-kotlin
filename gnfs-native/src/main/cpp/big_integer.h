@@ -3,6 +3,7 @@
 #include <gmp.h>
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -21,6 +22,7 @@ public:
     BigInteger& operator=(BigInteger&& other) noexcept;
 
     [[nodiscard]] std::string toString() const;
+    [[nodiscard]] double logAbsoluteValue() const noexcept;
     [[nodiscard]] std::size_t bitLength() const noexcept;
     [[nodiscard]] bool isZero() const noexcept;
     [[nodiscard]] bool isNegative() const noexcept;

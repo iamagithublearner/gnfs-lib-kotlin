@@ -1,5 +1,6 @@
 #include "big_integer.h"
 
+#include <cmath>
 #include <stdexcept>
 
 namespace gnfs {
@@ -69,6 +70,13 @@ std::string BigInteger::toString() const {
     mpz_get_str(result.data(), 10, value_);
     result.resize(std::char_traits<char>::length(result.c_str()));
     return result;
+}
+
+double BigInteger::logAbsoluteValue() const noexcept {
+    if (isZero()) return -INFINITY;
+    mp_exp_t exponent = 0;
+    const double mantissa = std::fabs(mpz_get_d_2exp(&exponent, value_));
+    return std::log(mantissa) + static_cast<double>(exponent) * std::log(2.0);
 }
 
 std::size_t BigInteger::bitLength() const noexcept {
